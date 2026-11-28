@@ -1,4 +1,4 @@
-import { api, posterUrl } from '../api.js';
+import { api, posterUrl, readSnapshot, saveSnapshot } from '../api.js';
 
 function avatarHtml(person) {
   const initial = (person.name || '?').charAt(0).toUpperCase();
@@ -78,26 +78,6 @@ function showRow(show) {
   `;
 }
 
-// The last list this browser saw, so reopening the app paints instantly
-// instead of waiting on the server's TMDB sync. Cleared on logout.
-export const WTW_SNAPSHOT_KEY = 'tvtrkr:whattowatch';
-
-function readSnapshot() {
-  try {
-    return JSON.parse(localStorage.getItem(WTW_SNAPSHOT_KEY));
-  } catch {
-    return null;
-  }
-}
-
-function saveSnapshot(data) {
-  try {
-    localStorage.setItem(WTW_SNAPSHOT_KEY, JSON.stringify(data));
-  } catch {
-    // Storage unavailable (private mode, quota) — just skip the snapshot.
-  }
-}
-
 function renderList(view, { total, shows }) {
   if (total === 0) {
     view.innerHTML = `
@@ -143,7 +123,7 @@ function renderList(view, { total, shows }) {
       // is already current, so skip the TMDB sync and repaint right away
       // (and invalidate any in-flight synced refresh, which predates this).
       const data = await api.getWhatToWatch({ sync: false });
-      saveSnapshot(data);
+      saveSnapshot('whattowatch', data);
       view._wtwToken = {};
       renderList(view, data);
     } catch (err) {
@@ -165,7 +145,7 @@ export async function renderWhatToWatch(view) {
   view._wtwToken = token;
   const stillHere = () => view._wtwToken === token && /^#?\/?(whattowatch)?$/.test(window.location.hash);
 
-  let shown = readSnapshot();
+  let shown = readSnapshot('whattowatch');
   if (shown) {
     renderList(view, shown);
   } else {
@@ -182,7 +162,7 @@ export async function renderWhatToWatch(view) {
       if (!shown || err.status === 401) throw err;
       return;
     }
-    saveSnapshot(data);
+    saveSnapshot('whattowatch', data);
     if (!stillHere()) return;
     if (JSON.stringify(data) !== JSON.stringify(shown)) {
       renderList(view, data);

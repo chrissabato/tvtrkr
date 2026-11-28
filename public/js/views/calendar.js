@@ -1,4 +1,4 @@
-import { api, posterUrl } from '../api.js';
+import { api, posterUrl, readSnapshot, saveSnapshot } from '../api.js';
 
 const PAGE_SIZE = 20;
 
@@ -42,18 +42,22 @@ function episodeRow(item) {
   `;
 }
 
-export async function renderCalendar(view) {
-  view.innerHTML = '<p class="loading">Loading calendar…</p>';
-
-  const { recent, upcoming } = await api.getCalendar();
-
+// Paints the calendar's first page in each direction and wires up infinite
+// scroll and checkboxes. Returns a handle the caller uses to decide whether
+// a later refresh may safely repaint (see renderCalendar), or null for the
+// empty state.
+function renderTimeline(view, { recent, upcoming }) {
   if (recent.length === 0 && upcoming.length === 0) {
     view.innerHTML = `
       <h2 class="section-title">Calendar</h2>
       <p class="empty">No episodes to show yet. Add shows to My Shows to see recent and upcoming air dates here.</p>
     `;
-    return;
+    return null;
   }
+
+  // Set once the user toggles a checkbox: a refresh already in flight may
+  // predate that toggle, so it must not repaint over it.
+  const handle = { touched: false, observer: null };
 
   view.innerHTML = `
     <h2 class="section-title">Calendar</h2>
@@ -88,6 +92,7 @@ export async function renderCalendar(view) {
     },
     { rootMargin: '600px 0px' }
   );
+  handle.observer = observer;
 
   async function loadMore(dir) {
     const isBefore = dir === 'before';
@@ -160,6 +165,7 @@ export async function renderCalendar(view) {
     const episode = Number(checkbox.dataset.episode);
     const row = checkbox.closest('.calendar-row');
     const checked = checkbox.checked;
+    handle.touched = true;
 
     checkbox.disabled = true;
     try {
@@ -181,4 +187,62 @@ export async function renderCalendar(view) {
   // episodes fill the screen and upcoming ones sit just below the fold.
   const targetY = todayMarker.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 12;
   window.scrollTo({ top: Math.max(0, targetY) });
+
+  return handle;
+}
+
+// Paints straight away from this browser's last snapshot (if any), then
+// repaints from progressively fresher sources: the server's local episode
+// cache (fast), then a full request that first re-syncs from TMDB (slow
+// when the sync is due). A repaint is skipped if nothing changed, the user
+// left the page, or they've started scrolling or toggled an episode —
+// repainting would yank them back to "Upcoming" or undo their change. The
+// fresh data is still saved, so the next open shows it.
+export async function renderCalendar(view) {
+  const token = {};
+  view._calendarToken = token;
+  const stillHere = () => view._calendarToken === token && /^#\/?calendar/.test(window.location.hash);
+
+  // Real user scrolling only (wheel/touch/keys) — the page's own landing
+  // scroll and infinite-scroll prepends also fire 'scroll', so ignore that.
+  let interacted = false;
+  const markInteracted = () => {
+    interacted = true;
+  };
+  const gestures = ['wheel', 'touchmove', 'keydown'];
+  gestures.forEach((g) => window.addEventListener(g, markInteracted, { passive: true }));
+
+  try {
+    let shown = readSnapshot('calendar');
+    let handle = null;
+    if (shown) {
+      handle = renderTimeline(view, shown);
+    } else {
+      view.innerHTML = '<p class="loading">Loading calendar…</p>';
+    }
+
+    for (const sync of [false, true]) {
+      let data;
+      try {
+        data = await api.getCalendar({ sync });
+      } catch (err) {
+        // Nothing on screen yet, or the session expired: let the router
+        // show the error / bounce to login. Otherwise keep what's showing.
+        if (!shown || err.status === 401) throw err;
+        return;
+      }
+      saveSnapshot('calendar', data);
+      if (!stillHere()) return;
+      if (JSON.stringify(data) === JSON.stringify(shown)) continue;
+      // Something is already on screen and the user is using it: leave it.
+      if (shown && (interacted || handle?.touched)) return;
+
+      handle?.observer?.disconnect();
+      handle = renderTimeline(view, data);
+      shown = data;
+      interacted = false; // renderTimeline's landing scroll isn't the user
+    }
+  } finally {
+    gestures.forEach((g) => window.removeEventListener(g, markInteracted));
+  }
 }

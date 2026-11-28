@@ -10,6 +10,38 @@ export function localToday() {
   return `${d.getFullYear()}-${month}-${day}`;
 }
 
+// Per-browser snapshots of a page's last response, so reopening the app can
+// paint instantly while fresh data loads. Best-effort: storage may be
+// unavailable (private mode, quota), in which case pages just load normally.
+const SNAPSHOT_PREFIX = 'tvtrkr:snapshot:';
+
+export function readSnapshot(name) {
+  try {
+    return JSON.parse(localStorage.getItem(SNAPSHOT_PREFIX + name));
+  } catch {
+    return null;
+  }
+}
+
+export function saveSnapshot(name, data) {
+  try {
+    localStorage.setItem(SNAPSHOT_PREFIX + name, JSON.stringify(data));
+  } catch {
+    // Skip the snapshot.
+  }
+}
+
+// Called on logout so the next person on this browser never sees them.
+export function clearSnapshots() {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(SNAPSHOT_PREFIX) || k === 'tvtrkr:whattowatch')
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Storage unavailable; nothing to clear.
+  }
+}
+
 async function request(path, options = {}) {
   const res = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -95,7 +127,9 @@ export const api = {
     request(`/shows/${showId}/watched/season/${season}`, { method: 'DELETE' }),
 
   // Calendar
-  getCalendar: () => request(`/calendar?today=${localToday()}`),
+  // sync: false answers from the server's episode cache without refreshing
+  // it from TMDB first (fast, possibly slightly stale).
+  getCalendar: ({ sync = true } = {}) => request(`/calendar?today=${localToday()}${sync ? '' : '&sync=0'}`),
   getCalendarPage: (dir, cursor, limit = 20) =>
     request(
       `/calendar/more?dir=${dir}&air_date=${encodeURIComponent(cursor.air_date)}&show_id=${cursor.show_id}&season=${cursor.season_number}&episode=${cursor.episode_number}&limit=${limit}&today=${localToday()}`

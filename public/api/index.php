@@ -735,7 +735,10 @@ route($routes, 'GET', '#^/calendar$#', function () {
     $user = require_login();
     $pdo = db();
 
-    sync_tracked_show_episodes($pdo, $user['id']);
+    // sync=0: answer from the local episode cache only (see /whattowatch).
+    if (($_GET['sync'] ?? '1') !== '0') {
+        sync_tracked_show_episodes($pdo, $user['id']);
+    }
 
     // A synthetic boundary cursor: everything with air_date <= today sorts
     // "before" it, everything with air_date > today sorts "after" it, and
