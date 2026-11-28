@@ -1,4 +1,4 @@
-import { api, posterUrl, readSnapshot, saveSnapshot } from '../api.js';
+import { api, posterUrl, readSnapshot, saveSnapshot, startSyncIndicator, stopSyncIndicator } from '../api.js';
 
 const PAGE_SIZE = 20;
 
@@ -222,6 +222,8 @@ export async function renderCalendar(view) {
     }
 
     for (const sync of [false, true]) {
+      // Once a timeline is on screen, the rest is a background refresh.
+      if (shown) startSyncIndicator(view, token);
       let data;
       try {
         data = await api.getCalendar({ sync });
@@ -234,8 +236,9 @@ export async function renderCalendar(view) {
       saveSnapshot('calendar', data);
       if (!stillHere()) return;
       if (JSON.stringify(data) === JSON.stringify(shown)) continue;
-      // Something is already on screen and the user is using it: leave it.
-      if (shown && (interacted || handle?.touched)) return;
+      // Something is already on screen and the user is using it: leave it,
+      // but keep going so the server still syncs and the snapshot updates.
+      if (shown && (interacted || handle?.touched)) continue;
 
       handle?.observer?.disconnect();
       handle = renderTimeline(view, data);
@@ -244,5 +247,6 @@ export async function renderCalendar(view) {
     }
   } finally {
     gestures.forEach((g) => window.removeEventListener(g, markInteracted));
+    stopSyncIndicator(view, token);
   }
 }

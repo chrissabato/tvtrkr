@@ -42,6 +42,31 @@ export function clearSnapshots() {
   }
 }
 
+// Background-refresh indicator: a small spinner beside the page title
+// (styled via .syncing in style.css), shown only if the refresh takes long
+// enough to notice. `owner` is the calling render's token, so a stale
+// render finishing late can't hide another page's spinner. The router also
+// clears it on every navigation.
+const SYNC_INDICATOR_DELAY_MS = 400;
+
+export function startSyncIndicator(view, owner) {
+  view._syncOwner = owner;
+  clearTimeout(view._syncTimer);
+  view._syncTimer = setTimeout(() => {
+    if (view._syncOwner !== owner) return;
+    view.classList.add('syncing');
+    view.setAttribute('aria-busy', 'true');
+  }, SYNC_INDICATOR_DELAY_MS);
+}
+
+export function stopSyncIndicator(view, owner) {
+  if (owner !== undefined && view._syncOwner !== owner) return;
+  view._syncOwner = null;
+  clearTimeout(view._syncTimer);
+  view.classList.remove('syncing');
+  view.removeAttribute('aria-busy');
+}
+
 async function request(path, options = {}) {
   const res = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json' },

@@ -1,4 +1,4 @@
-import { api, posterUrl, readSnapshot, saveSnapshot } from '../api.js';
+import { api, posterUrl, readSnapshot, saveSnapshot, startSyncIndicator, stopSyncIndicator } from '../api.js';
 
 function avatarHtml(person) {
   const initial = (person.name || '?').charAt(0).toUpperCase();
@@ -125,6 +125,7 @@ function renderList(view, { total, shows }) {
       const data = await api.getWhatToWatch({ sync: false });
       saveSnapshot('whattowatch', data);
       view._wtwToken = {};
+      stopSyncIndicator(view);
       renderList(view, data);
     } catch (err) {
       checkbox.disabled = false;
@@ -152,21 +153,27 @@ export async function renderWhatToWatch(view) {
     view.innerHTML = '<p class="loading">Loading what to watch…</p>';
   }
 
-  for (const sync of [false, true]) {
-    let data;
-    try {
-      data = await api.getWhatToWatch({ sync });
-    } catch (err) {
-      // Nothing on screen yet, or the session expired: let the router
-      // show the error / bounce to login. Otherwise keep what's showing.
-      if (!shown || err.status === 401) throw err;
-      return;
+  try {
+    for (const sync of [false, true]) {
+      // Once a list is on screen, the rest is a background refresh.
+      if (shown) startSyncIndicator(view, token);
+      let data;
+      try {
+        data = await api.getWhatToWatch({ sync });
+      } catch (err) {
+        // Nothing on screen yet, or the session expired: let the router
+        // show the error / bounce to login. Otherwise keep what's showing.
+        if (!shown || err.status === 401) throw err;
+        return;
+      }
+      saveSnapshot('whattowatch', data);
+      if (!stillHere()) return;
+      if (JSON.stringify(data) !== JSON.stringify(shown)) {
+        renderList(view, data);
+        shown = data;
+      }
     }
-    saveSnapshot('whattowatch', data);
-    if (!stillHere()) return;
-    if (JSON.stringify(data) !== JSON.stringify(shown)) {
-      renderList(view, data);
-      shown = data;
-    }
+  } finally {
+    stopSyncIndicator(view, token);
   }
 }

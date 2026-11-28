@@ -278,6 +278,38 @@ h2.section-title {
   margin: 24px 0 12px;
 }
 
+/* Background refresh in progress (see startSyncIndicator in api.js). */
+.syncing h2.section-title::after {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: 0.5em;
+  vertical-align: -0.1em;
+  border: 2px solid var(--accent-dim);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: sync-spin 0.8s linear infinite;
+}
+
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syncing h2.section-title::after {
+    animation: sync-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes sync-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
 .mail-usage {
   font-size: 0.8rem;
   color: var(--text-dim);

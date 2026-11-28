@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'tvtrkr-v25';
+const CACHE_VERSION = 'tvtrkr-v26';
 
 const APP_SHELL = [
   '/',

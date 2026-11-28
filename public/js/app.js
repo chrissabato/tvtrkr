@@ -1,4 +1,4 @@
-import { api, clearSnapshots } from './api.js';
+import { api, clearSnapshots, stopSyncIndicator } from './api.js';
 import { renderLogin } from './views/login.js';
 import { renderDiscover } from './views/discover.js';
 import { renderShowDetail } from './views/show-detail.js';
@@ -84,6 +84,7 @@ async function renderRoute() {
   const [routeName, param] = hash.split('/');
 
   closeUserMenu();
+  stopSyncIndicator(view);
   view.innerHTML = '<p class="loading">Loading…</p>';
 
   try {
