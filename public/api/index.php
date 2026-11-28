@@ -765,8 +765,8 @@ route($routes, 'GET', '#^/calendar/more$#', function () {
 });
 
 // Crawls every tracked show's full season list into the local `episodes`
-// cache, skipping shows synced within the TTL and seasons that are already
-// fully cached (a finished season's episode list never changes).
+// cache, skipping shows synced within the TTL and seasons that are settled
+// (fully cached and finished airing over a month ago).
 function sync_tracked_show_episodes(PDO $pdo, int $userId): void
 {
     $stmt = $pdo->prepare('SELECT tmdb_id FROM shows WHERE user_id = ?');
@@ -793,7 +793,8 @@ function sync_show_episodes(PDO $pdo, int $showId): void
         return; // TMDB unreachable or show gone; leave whatever's cached in place
     }
 
-    $countStmt = $pdo->prepare('SELECT COUNT(*) FROM episodes WHERE show_id = ? AND season_number = ?');
+    $countStmt = $pdo->prepare('SELECT COUNT(*), MAX(air_date) FROM episodes WHERE show_id = ? AND season_number = ?');
+    $settledBefore = date('Y-m-d', strtotime('-30 days'));
     $upsert = $pdo->prepare('
         INSERT INTO episodes (show_id, season_number, episode_number, name, air_date)
         VALUES (?, ?, ?, ?, ?)
@@ -808,10 +809,20 @@ function sync_show_episodes(PDO $pdo, int $showId): void
             continue; // no specials
         }
 
-        // Already have every episode TMDB currently knows about for this
-        // season (true for any season that's fully aired) — skip refetching.
+        // Skip refetching only once a season is settled: every episode TMDB
+        // lists is cached AND the last one aired long enough ago that its
+        // schedule won't change. A season still airing must keep refreshing,
+        // because TMDB reschedules episodes (e.g. an air date pushed back a
+        // week), and a stale cached date would count the episode as
+        // available when it hasn't actually aired.
         $countStmt->execute([$showId, $seasonNumber]);
-        if ($episodeCount > 0 && (int) $countStmt->fetchColumn() >= $episodeCount) {
+        [$cachedCount, $lastAirDate] = $countStmt->fetch(PDO::FETCH_NUM);
+        if (
+            $episodeCount > 0
+            && (int) $cachedCount >= $episodeCount
+            && $lastAirDate !== null
+            && $lastAirDate < $settledBefore
+        ) {
             continue;
         }
 
@@ -821,11 +832,24 @@ function sync_show_episodes(PDO $pdo, int $showId): void
             continue;
         }
 
+        $keep = [];
         foreach ($seasonData['episodes'] ?? [] as $ep) {
             if (empty($ep['air_date'])) {
                 continue;
             }
             $upsert->execute([$showId, $seasonNumber, $ep['episode_number'], $ep['name'], $ep['air_date']]);
+            $keep[] = (int) $ep['episode_number'];
+        }
+
+        // Drop cached episodes TMDB no longer lists (or no longer dates), so
+        // they stop counting as available. Skipped on an empty response so a
+        // TMDB hiccup can't wipe a season.
+        if ($keep) {
+            $placeholders = implode(',', array_fill(0, count($keep), '?'));
+            $pdo->prepare("
+                DELETE FROM episodes
+                WHERE show_id = ? AND season_number = ? AND episode_number NOT IN ($placeholders)
+            ")->execute(array_merge([$showId, $seasonNumber], $keep));
         }
     }
 
