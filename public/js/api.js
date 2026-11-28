@@ -48,7 +48,10 @@ export const api = {
   getSeason: (id, seasonNumber) => request(`/tmdb/show/${id}/season/${seasonNumber}`),
 
   // What to Watch
-  getWhatToWatch: () => request(`/whattowatch?today=${localToday()}`),
+  // sync: false answers from the server's episode cache without refreshing
+  // it from TMDB first (fast, possibly slightly stale).
+  getWhatToWatch: ({ sync = true } = {}) =>
+    request(`/whattowatch?today=${localToday()}${sync ? '' : '&sync=0'}`),
 
   // People / public profiles
   listPeople: () => request('/people'),

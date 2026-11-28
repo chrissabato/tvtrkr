@@ -64,15 +64,15 @@ function start_session(): void
 
 function current_user(): ?array
 {
+    static $cached = null;
+    if ($cached !== null) {
+        return $cached;
+    }
+
     start_session();
 
     if (empty($_SESSION['user_id'])) {
         return null;
-    }
-
-    static $cached = null;
-    if ($cached !== null) {
-        return $cached;
     }
 
     $stmt = db()->prepare('SELECT id, email, name, picture_url, is_admin FROM users WHERE id = ?');
@@ -88,6 +88,14 @@ function current_user(): ?array
 
     $user['is_admin'] = (bool) $user['is_admin'];
     $cached = $user;
+
+    // PHP holds an exclusive lock on the session file until the request
+    // ends, so one slow request (What to Watch syncing from TMDB) would
+    // stall every other request the app fires in parallel. Nothing past
+    // this point writes to the session (only login/logout do, and they
+    // don't come through here), so release it now; $_SESSION stays readable.
+    session_write_close();
+
     return $cached;
 }
 

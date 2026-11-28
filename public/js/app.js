@@ -5,7 +5,7 @@ import { renderShowDetail } from './views/show-detail.js';
 import { renderCalendar } from './views/calendar.js';
 import { renderWatchlist } from './views/watchlist.js';
 import { renderUsers } from './views/users.js';
-import { renderWhatToWatch } from './views/whattowatch.js';
+import { renderWhatToWatch, WTW_SNAPSHOT_KEY } from './views/whattowatch.js';
 import { renderPeople } from './views/people.js';
 import { renderProfile } from './views/profile.js';
 import { renderWatchInvites } from './views/watch-invites.js';
@@ -67,6 +67,11 @@ function renderUserMenu() {
   });
   logoutBtn.addEventListener('click', async () => {
     await api.logout().catch(() => {});
+    try {
+      localStorage.removeItem(WTW_SNAPSHOT_KEY);
+    } catch {
+      // Storage unavailable; nothing to clear.
+    }
     window.location.reload();
   });
 }

@@ -405,7 +405,12 @@ route($routes, 'GET', '#^/whattowatch$#', function () {
     $user = require_login();
     $pdo = db();
 
-    sync_tracked_show_episodes($pdo, $user['id']);
+    // sync=0 skips the TMDB refresh and answers straight from the local
+    // episode cache, so the client can paint instantly and then follow up
+    // with a full (synced) request.
+    if (($_GET['sync'] ?? '1') !== '0') {
+        sync_tracked_show_episodes($pdo, $user['id']);
+    }
 
     ['all_shows' => $allShows, 'rows' => $rows] = compute_show_watch_rows($pdo, $user['id']);
 
