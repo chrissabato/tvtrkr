@@ -98,6 +98,15 @@ function db(): PDO
         )
     ');
 
+    // US streaming services per show (JSON list, see streaming.php), refreshed
+    // along with the episode cache.
+    $pdo->exec('
+        CREATE TABLE IF NOT EXISTS show_streaming (
+            show_id INTEGER PRIMARY KEY,
+            services TEXT NOT NULL
+        )
+    ');
+
     // "Watch with" — links two or more users' watched_episodes for one show
     // so marking an episode watched by any accepted member fans out to all
     // of them. A group is scoped to a single show; a user may belong to at

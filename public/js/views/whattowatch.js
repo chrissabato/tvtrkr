@@ -1,4 +1,5 @@
 import { api, posterUrl, readSnapshot, saveSnapshot, startSyncIndicator, stopSyncIndicator } from '../api.js';
+import { serviceLogoHtml, streamingCreditHtml } from '../streaming.js';
 
 function avatarHtml(person) {
   const initial = (person.name || '?').charAt(0).toUpperCase();
@@ -55,7 +56,7 @@ function showRow(show) {
     <div class="watchlist-row wtw-row" data-id="${show.tmdb_id}">
       ${show.poster_path ? `<img src="${posterUrl(show.poster_path, 'w92')}" alt="${show.name}" />` : ''}
       <div class="info">
-        <div class="show-name">${show.name}</div>
+        <div class="show-name">${show.name}${serviceLogoHtml(show.streaming)}</div>
         <div class="progress">S${ep.season_number}E${ep.episode_number} · ${ep.name || ''} <span class="wtw-date">${dateLabel}</span></div>
       </div>
       ${watchWithHtml(show.watch_with || [])}
@@ -98,6 +99,7 @@ function renderList(view, { total, shows }) {
   view.innerHTML = `
     <h2 class="section-title">What to Watch</h2>
     <div id="list">${shows.map(showRow).join('')}</div>
+    ${streamingCreditHtml(shows)}
   `;
 
   const list = view.querySelector('#list');

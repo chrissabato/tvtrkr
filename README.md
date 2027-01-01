@@ -10,6 +10,9 @@ people.
 
 - **Discover / Search** — browse popular shows or search TMDB directly.
 - **Show detail** — overview, seasons, and episode lists.
+- **Where to stream** — US streaming services on each show's page, with the
+  main one's logo in What to Watch and My Shows. Data comes from JustWatch via
+  TMDB, which requires the on-page credit.
 - **My Shows (watchlist)** — add/remove shows you're tracking.
 - **Watched tracking** — check off individual episodes or mark a whole season
   watched at once. Can't check off episodes that haven't aired yet.
@@ -172,11 +175,13 @@ public/
   js/
     app.js              Auth bootstrap + hash-based view router
     api.js              Fetch wrapper for the PHP backend
+    streaming.js        Streaming-service logos + JustWatch credit
     views/              login, discover, show-detail, calendar, watchlist, users
   api/
     index.php           REST router — all backend routes live here
     auth.php             Sessions + Google OAuth (authorization code flow)
     tmdb.php             Server-side TMDB proxy (keeps your token off the client)
+    streaming.php        US streaming services per show (from TMDB) + cache
     db.php               SQLite bootstrap + schema + legacy-data migration
     http.php             Shared JSON request/response helpers
     config.php            Loads config.local.php, defines constants
@@ -205,7 +210,7 @@ active session.
 | DELETE | `/admin/users/{email}` | (admin) Revoke an allowed email |
 | GET | `/tmdb/search?query=` | Proxy: TMDB TV search |
 | GET | `/tmdb/discover` | Proxy: popular TV shows |
-| GET | `/tmdb/show/{id}` | Proxy: show details (incl. next episode to air) |
+| GET | `/tmdb/show/{id}` | Proxy: show details (incl. next episode to air, US streaming services) |
 | GET | `/tmdb/show/{id}/season/{n}` | Proxy: season + episode list |
 | GET | `/shows` | Your watchlist, with watched-episode counts |
 | POST | `/shows` | Add a show to your watchlist |

@@ -8,6 +8,7 @@ require_once __DIR__ . '/http.php';
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/tmdb.php';
+require_once __DIR__ . '/streaming.php';
 
 // ---- Path resolution -------------------------------------------------
 
@@ -197,9 +198,17 @@ route($routes, 'GET', '#^/tmdb/discover$#', function () {
 
 route($routes, 'GET', '#^/tmdb/show/(\d+)$#', function ($id) {
     require_login();
-    respond(tmdb_get("/tv/$id", [
-        'append_to_response' => 'credits,external_ids',
-    ]));
+    $show = tmdb_get("/tv/$id", [
+        'append_to_response' => 'credits,external_ids,watch/providers',
+    ]);
+
+    $services = streaming_services($show);
+    save_streaming_services(db(), (int) $id, $services);
+    $show['streaming'] = $services;
+    $show['streaming_link'] = $show['watch/providers']['results'][STREAMING_REGION]['link'] ?? null;
+    unset($show['watch/providers']); // every country's listings; the client only needs the above
+
+    respond($show);
 });
 
 route($routes, 'GET', '#^/tmdb/show/(\d+)/season/(\d+)$#', function ($id, $season) {
@@ -227,11 +236,13 @@ route($routes, 'GET', '#^/shows$#', function () {
     $counts = $countStmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
     $watchWithByShow = watch_with_by_show($pdo, $user['id']);
+    $streamingByShow = streaming_by_show($pdo, $user['id']);
 
     foreach ($shows as &$show) {
         unset($show['user_id']);
         $show['watched_count'] = (int) ($counts[$show['tmdb_id']] ?? 0);
         $show['watch_with'] = $watchWithByShow[$show['tmdb_id']] ?? [];
+        $show['streaming'] = $streamingByShow[$show['tmdb_id']] ?? [];
     }
 
     respond($shows);
@@ -354,6 +365,7 @@ function compute_show_watch_rows(PDO $pdo, int $userId): array
     $allShows = $showStmt->fetchAll(PDO::FETCH_ASSOC);
 
     $watchWithByShow = watch_with_by_show($pdo, $userId);
+    $streamingByShow = streaming_by_show($pdo, $userId);
 
     $result = [];
     foreach ($allShows as $show) {
@@ -368,6 +380,7 @@ function compute_show_watch_rows(PDO $pdo, int $userId): array
             'poster_path' => $show['poster_path'],
             'available_count' => $availableCount,
             'watch_with' => $watchWithByShow[$showId] ?? [],
+            'streaming' => $streamingByShow[$showId] ?? [],
             'next_episode' => $next ? [
                 'season_number' => (int) $next['season_number'],
                 'episode_number' => (int) $next['episode_number'],
@@ -788,7 +801,14 @@ function sync_show_episodes(PDO $pdo, int $showId): void
 {
     $syncTtlSeconds = 6 * 3600;
 
-    $stmt = $pdo->prepare('SELECT synced_at FROM show_episode_sync WHERE show_id = ?');
+    // Joined so a show synced before streaming services were cached counts as
+    // never synced, rather than going without them until the TTL runs out.
+    $stmt = $pdo->prepare('
+        SELECT e.synced_at
+        FROM show_episode_sync e
+        JOIN show_streaming st ON st.show_id = e.show_id
+        WHERE e.show_id = ?
+    ');
     $stmt->execute([$showId]);
     $lastSync = $stmt->fetchColumn();
     if ($lastSync !== false && (time() - strtotime($lastSync . ' UTC')) < $syncTtlSeconds) {
@@ -796,10 +816,12 @@ function sync_show_episodes(PDO $pdo, int $showId): void
     }
 
     try {
-        $details = tmdb_get('/tv/' . $showId);
+        $details = tmdb_get('/tv/' . $showId, ['append_to_response' => 'watch/providers']);
     } catch (RuntimeException $e) {
         return; // TMDB unreachable or show gone; leave whatever's cached in place
     }
+
+    save_streaming_services($pdo, $showId, streaming_services($details));
 
     $countStmt = $pdo->prepare('SELECT COUNT(*), MAX(air_date) FROM episodes WHERE show_id = ? AND season_number = ?');
     $settledBefore = date('Y-m-d', strtotime('-30 days'));

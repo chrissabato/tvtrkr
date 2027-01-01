@@ -1,4 +1,5 @@
 import { api, posterUrl, localToday } from '../api.js';
+import { streamOnHtml } from '../streaming.js';
 
 function episodeKey(season, episode) {
   return `${season}-${episode}`;
@@ -45,6 +46,7 @@ export async function renderShowDetail(view, id) {
         <h2>${show.name}</h2>
         <div class="card-sub">${(show.first_air_date || '').slice(0, 4) || ''} · ${show.status || ''}</div>
         <p class="overview">${show.overview || ''}</p>
+        ${streamOnHtml(show)}
         <div class="detail-actions">
           <button class="btn ${inLibrary ? 'active' : ''}" id="toggle-library">
             ${inLibrary ? '✓ In My Shows' : '+ Add to My Shows'}

@@ -1,4 +1,5 @@
 import { api, posterUrl } from '../api.js';
+import { serviceLogoHtml, streamingCreditHtml } from '../streaming.js';
 
 function avatarHtml(person) {
   const initial = (person.name || '?').charAt(0).toUpperCase();
@@ -36,6 +37,7 @@ export async function renderWatchlist(view) {
   view.innerHTML = `
     <h2 class="section-title">My Shows</h2>
     <div id="list"></div>
+    ${streamingCreditHtml(shows)}
   `;
 
   const list = view.querySelector('#list');
@@ -47,7 +49,7 @@ export async function renderWatchlist(view) {
     row.innerHTML = `
       ${show.poster_path ? `<img src="${posterUrl(show.poster_path, 'w92')}" alt="${show.name}" />` : ''}
       <div class="info">
-        <div class="show-name">${show.name}</div>
+        <div class="show-name">${show.name}${serviceLogoHtml(show.streaming)}</div>
         <div class="progress">${show.watched_count} episode${show.watched_count === 1 ? '' : 's'} watched</div>
       </div>
       ${watchWithHtml(show.watch_with || [])}

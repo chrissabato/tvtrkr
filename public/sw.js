@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'tvtrkr-v26';
+const CACHE_VERSION = 'tvtrkr-v27';
 
 const APP_SHELL = [
   '/',
@@ -7,6 +7,7 @@ const APP_SHELL = [
   '/css/style.css',
   '/js/app.js',
   '/js/api.js',
+  '/js/streaming.js',
   '/js/views/login.js',
   '/js/views/discover.js',
   '/js/views/show-detail.js',
