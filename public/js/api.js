@@ -126,6 +126,11 @@ export const api = {
   acceptWatchInvite: (groupId) => request(`/watch-invites/${groupId}/accept`, { method: 'POST' }),
   declineWatchInvite: (groupId) => request(`/watch-invites/${groupId}/decline`, { method: 'POST' }),
 
+  // My Services
+  listServices: () => request('/services'),
+  addService: (name) => request('/services', { method: 'POST', body: JSON.stringify({ name }) }),
+  removeService: (name) => request(`/services?name=${encodeURIComponent(name)}`, { method: 'DELETE' }),
+
   // Watchlist
   listLibrary: () => request('/shows'),
   addToLibrary: (show) =>

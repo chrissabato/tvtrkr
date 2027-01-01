@@ -197,14 +197,14 @@ route($routes, 'GET', '#^/tmdb/discover$#', function () {
 });
 
 route($routes, 'GET', '#^/tmdb/show/(\d+)$#', function ($id) {
-    require_login();
+    $user = require_login();
     $show = tmdb_get("/tv/$id", [
         'append_to_response' => 'credits,external_ids,watch/providers',
     ]);
 
     $services = streaming_services($show);
     save_streaming_services(db(), (int) $id, $services);
-    $show['streaming'] = $services;
+    $show['streaming'] = mark_subscribed($services, user_service_names(db(), $user['id']));
     $show['streaming_link'] = $show['watch/providers']['results'][STREAMING_REGION]['link'] ?? null;
     unset($show['watch/providers']); // every country's listings; the client only needs the above
 
@@ -214,6 +214,52 @@ route($routes, 'GET', '#^/tmdb/show/(\d+)$#', function ($id) {
 route($routes, 'GET', '#^/tmdb/show/(\d+)/season/(\d+)$#', function ($id, $season) {
     require_login();
     respond(tmdb_get("/tv/$id/season/$season"));
+});
+
+// -- My Services: which streaming services the user subscribes to --
+
+route($routes, 'GET', '#^/services$#', function () {
+    $user = require_login();
+    $pdo = db();
+    $mine = user_service_names($pdo, $user['id']);
+
+    $onMyShows = [];
+    foreach (streaming_by_show($pdo, $user['id']) as $services) {
+        foreach ($services as $service) {
+            $onMyShows[$service['name']] = true;
+        }
+    }
+
+    $catalog = streaming_service_catalog();
+    // Keep a picked service removable even if TMDB stops listing it.
+    foreach (array_diff($mine, array_column($catalog, 'name')) as $name) {
+        $catalog[] = ['name' => $name, 'logo_path' => null];
+    }
+
+    respond(array_map(fn($s) => [
+        'name' => $s['name'],
+        'logo_path' => $s['logo_path'],
+        'subscribed' => in_array($s['name'], $mine, true),
+        'on_my_shows' => isset($onMyShows[$s['name']]),
+    ], $catalog));
+});
+
+route($routes, 'POST', '#^/services$#', function () {
+    $user = require_login();
+    $name = json_body()['name'] ?? '';
+    if (!is_string($name) || trim($name) === '' || strlen($name) > 100) {
+        respond_error('name is required');
+    }
+    db()->prepare('INSERT OR IGNORE INTO user_services (user_id, service) VALUES (?, ?)')
+        ->execute([$user['id'], trim($name)]);
+    respond(['ok' => true], 201);
+});
+
+route($routes, 'DELETE', '#^/services$#', function () {
+    $user = require_login();
+    db()->prepare('DELETE FROM user_services WHERE user_id = ? AND service = ?')
+        ->execute([$user['id'], (string) ($_GET['name'] ?? '')]);
+    respond(['ok' => true]);
 });
 
 // -- Watchlist (local library) --
@@ -237,12 +283,13 @@ route($routes, 'GET', '#^/shows$#', function () {
 
     $watchWithByShow = watch_with_by_show($pdo, $user['id']);
     $streamingByShow = streaming_by_show($pdo, $user['id']);
+    $myServices = user_service_names($pdo, $user['id']);
 
     foreach ($shows as &$show) {
         unset($show['user_id']);
         $show['watched_count'] = (int) ($counts[$show['tmdb_id']] ?? 0);
         $show['watch_with'] = $watchWithByShow[$show['tmdb_id']] ?? [];
-        $show['streaming'] = $streamingByShow[$show['tmdb_id']] ?? [];
+        $show['streaming'] = mark_subscribed($streamingByShow[$show['tmdb_id']] ?? [], $myServices);
     }
 
     respond($shows);
@@ -436,6 +483,14 @@ route($routes, 'GET', '#^/whattowatch$#', function () {
         $upcoming = $show['upcoming_episode'];
         return $show['available_count'] > 0 || ($upcoming && $upcoming['air_date'] <= $soonCutoff);
     }));
+
+    // Done here rather than in compute_show_watch_rows(), which also builds
+    // other people's profiles: what someone subscribes to stays private.
+    $myServices = user_service_names($pdo, $user['id']);
+    foreach ($result as &$show) {
+        $show['streaming'] = mark_subscribed($show['streaming'], $myServices);
+    }
+    unset($show);
 
     respond([
         'total' => count($allShows),

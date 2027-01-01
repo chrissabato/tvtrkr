@@ -13,6 +13,9 @@ people.
 - **Where to stream** — US streaming services on each show's page, with the
   main one's logo in What to Watch and My Shows. Data comes from JustWatch via
   TMDB, which requires the on-page credit.
+- **My Services** — pick the services you have (user menu); ones you don't
+  have get a lock on their logo. Nothing is filtered out, and your picks
+  aren't shown to other users.
 - **My Shows (watchlist)** — add/remove shows you're tracking.
 - **Watched tracking** — check off individual episodes or mark a whole season
   watched at once. Can't check off episodes that haven't aired yet.
@@ -176,7 +179,7 @@ public/
     app.js              Auth bootstrap + hash-based view router
     api.js              Fetch wrapper for the PHP backend
     streaming.js        Streaming-service logos + JustWatch credit
-    views/              login, discover, show-detail, calendar, watchlist, users
+    views/              login, discover, show-detail, calendar, watchlist, services, users
   api/
     index.php           REST router — all backend routes live here
     auth.php             Sessions + Google OAuth (authorization code flow)
@@ -212,6 +215,9 @@ active session.
 | GET | `/tmdb/discover` | Proxy: popular TV shows |
 | GET | `/tmdb/show/{id}` | Proxy: show details (incl. next episode to air, US streaming services) |
 | GET | `/tmdb/show/{id}/season/{n}` | Proxy: season + episode list |
+| GET | `/services` | US streaming services, flagged with the ones you have |
+| POST | `/services` | Add a service you have |
+| DELETE | `/services?name=` | Remove a service |
 | GET | `/shows` | Your watchlist, with watched-episode counts |
 | POST | `/shows` | Add a show to your watchlist |
 | DELETE | `/shows/{id}` | Remove a show (cascades watched history) |

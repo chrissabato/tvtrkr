@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'tvtrkr-v27';
+const CACHE_VERSION = 'tvtrkr-v28';
 
 const APP_SHELL = [
   '/',
@@ -17,6 +17,7 @@ const APP_SHELL = [
   '/js/views/whattowatch.js',
   '/js/views/people.js',
   '/js/views/profile.js',
+  '/js/views/services.js',
   '/js/views/watch-invites.js',
   '/img/icon.svg',
 ];

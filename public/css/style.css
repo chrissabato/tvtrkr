@@ -812,19 +812,70 @@ h2.section-title {
   background: var(--surface-2);
 }
 
-/* Streaming services. Sized with the parent selectors to beat the poster
-   sizing that .watchlist-row img and .detail-header img apply. */
-.watchlist-row .service-logo,
-.detail-header .service-logo {
+/* Streaming services. The logo image is sized with the parent selectors to
+   beat the poster sizing from .watchlist-row img and .detail-header img. */
+.service-logo {
+  position: relative;
+  display: inline-block;
   width: 20px;
   height: 20px;
-  border-radius: 5px;
   flex-shrink: 0;
+}
+
+.service-logo img,
+.watchlist-row .service-logo img,
+.detail-header .service-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
 }
 
 .watchlist-row .service-logo {
   margin-left: 6px;
   vertical-align: middle;
+}
+
+/* Not subscribed: many logos are already black and white, so the lock
+   carries the meaning rather than the loss of color alone. */
+.service-logo.locked img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.service-lock {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  width: 13px;
+  height: 13px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.service-chip.locked {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--surface-2);
+  color: var(--text-dim);
+}
+
+.service-option {
+  cursor: pointer;
+}
+
+.service-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0 2px;
+  accent-color: var(--accent);
+}
+
+.services-intro {
+  margin: 0 0 16px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
 }
 
 .stream-on {
@@ -859,6 +910,7 @@ h2.section-title {
   color: var(--text-dim);
 }
 
+.stream-on .card-sub a,
 .streaming-credit a {
   color: inherit;
 }

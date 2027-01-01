@@ -8,6 +8,7 @@ import { renderUsers } from './views/users.js';
 import { renderWhatToWatch } from './views/whattowatch.js';
 import { renderPeople } from './views/people.js';
 import { renderProfile } from './views/profile.js';
+import { renderServices } from './views/services.js';
 import { renderWatchInvites } from './views/watch-invites.js';
 
 const view = document.getElementById('view');
@@ -19,6 +20,7 @@ const userAvatar = document.getElementById('user-avatar');
 const userMenuName = document.getElementById('user-menu-name');
 const usersLink = document.getElementById('users-link');
 const peopleLink = document.getElementById('people-link');
+const servicesLink = document.getElementById('services-link');
 const invitesLink = document.getElementById('invites-link');
 const logoutBtn = document.getElementById('logout-btn');
 const invitesBadge = document.getElementById('invites-badge');
@@ -58,6 +60,7 @@ function renderUserMenu() {
   });
   usersLink.addEventListener('click', closeUserMenu);
   peopleLink.addEventListener('click', closeUserMenu);
+  servicesLink.addEventListener('click', closeUserMenu);
   invitesLink.addEventListener('click', closeUserMenu);
   document.addEventListener('click', (e) => {
     if (!userMenu.contains(e.target)) closeUserMenu();
@@ -121,6 +124,10 @@ async function renderRoute() {
       case 'people':
         setActiveTab('people');
         await renderPeople(view);
+        break;
+      case 'services':
+        setActiveTab('services');
+        await renderServices(view);
         break;
       case 'u':
         setActiveTab(null);
